@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Oefentool herleiden · H4</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: #f2f2f2;
+    font-family: "Liberation Sans", Arial, Helvetica, sans-serif; user-select: none; -webkit-user-select: none; }
+  body { display: flex; justify-content: center; }
+  #app { width: 100%; max-width: 560px; height: 100%; display: flex; flex-direction: column; padding: 10px 12px 12px; gap: 10px; }
+
+  /* instellingen */
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grp { display: flex; gap: 6px; }
+  .chip { border: 2px solid #555; background: #111; color: #ddd; border-radius: 10px; padding: 7px 11px;
+    font-size: 17px; font-weight: bold; cursor: pointer; min-width: 44px; text-align: center; }
+  .chip.on { color: #000; border-color: transparent; }
+  .chip.op.on { background: #8ec5ff; }
+  .chip.lvA.on { background: #4cd07a; } .chip.lvB.on { background: #ffd23f; } .chip.lvC.on { background: #ff6b6b; }
+  .score { margin-left: auto; background: #1c1c1c; border: 2px solid #8ec5ff; border-radius: 10px; padding: 6px 12px;
+    font-size: 20px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+  .score small { font-size: 12px; color: #aaa; font-weight: normal; display: block; line-height: 1; }
+
+  /* opgave */
+  .task { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 120px; }
+  .lbl { color: #aaa; font-size: 15px; margin-bottom: 6px; }
+  .q { font-size: clamp(26px, 8vw, 46px); font-weight: bold; text-align: center; line-height: 1.25; word-spacing: 2px; }
+  .ans { margin-top: 14px; min-height: 64px; width: 100%; border: 2px solid #444; border-radius: 12px; background: #0b0b0b;
+    font-size: clamp(28px, 8.5vw, 42px); display: flex; align-items: center; justify-content: center; padding: 6px 10px; }
+  .ans .ph { color: #555; font-size: 20px; }
+  .ans .cur { display: inline-block; width: 3px; height: 1em; background: #8ec5ff; margin-left: 2px; vertical-align: -0.12em; animation: blink 1s steps(1) infinite; }
+  .ans .cur.sup { height: .55em; vertical-align: .55em; background: #ffd23f; }
+  @keyframes blink { 50% { opacity: 0; } }
+  sup { font-size: .6em; line-height: 0; }
+
+  /* toetsen */
+  .keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+  .k { background: #1c1c1c; border: 2px solid #333; border-radius: 12px; color: #f2f2f2; font-size: 26px; font-weight: bold;
+    height: clamp(50px, 8.5vh, 66px); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .k:active { background: #333; }
+  .k.var { color: #8ec5ff; font-style: italic; font-family: "Times New Roman", serif; font-size: 30px; }
+  .k.op { color: #ffd23f; }
+  .k.pow.on { background: #ffd23f; color: #000; border-color: #ffd23f; }
+  .k.ok { background: #4cd07a; color: #000; border-color: #4cd07a; }
+  body.powmode .k.dig { color: #ffd23f; border-color: #ffd23f; }
+
+  /* overlays */
+  .ov { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; cursor: pointer; z-index: 10; }
+  .ov.show { display: flex; }
+  #fb.good { background: #0f3d22; } #fb.bad { background: #4a1414; }
+  #fb .big { font-size: 46px; font-weight: bold; }
+  #fb .pts { font-size: 26px; margin-top: 4px; }
+  #fb .q2 { font-size: 26px; color: #ddd; margin-top: 26px; }
+  #fb .sol { font-size: 40px; font-weight: bold; margin-top: 8px; }
+  #fb .mine { font-size: 22px; color: #ffb3b3; margin-top: 14px; }
+  #fb .tip { font-size: 20px; color: #ffd23f; margin-top: 14px; max-width: 460px; }
+  #fb .tap { position: absolute; bottom: 24px; color: #bbb; font-size: 17px; }
+  #big { background: #000; }
+  #big .n { font-size: min(42vw, 40vh); font-weight: bold; line-height: 1; }
+  #big .m { font-size: 24px; color: #bbb; margin-top: 10px; }
+  #big .tag { font-size: 28px; font-weight: bold; padding: 4px 16px; border-radius: 10px; color: #000; margin-top: 18px; }
+  .help { color: #888; font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar">
+    <div class="grp">
+      <div class="chip op on" data-op="plus">+ −</div>
+      <div class="chip op" data-op="keer">×</div>
+      <div class="chip op" data-op="haak">( )</div>
+    </div>
+    <div class="grp">
+      <div class="chip lvA on" data-lv="A">A</div>
+      <div class="chip lvB" data-lv="B">B</div>
+      <div class="chip lvC" data-lv="C">C</div>
+    </div>
+    <div class="score" id="score"><small>score</small><span id="sc">0</span></div>
+  </div>
+
+  <div class="task">
+    <div class="lbl" id="lbl">Herleid</div>
+    <div class="q" id="q"></div>
+    <div class="ans" id="ans"></div>
+  </div>
+
+  <div class="keys" id="keys"></div>
+  <div class="help">Goed: A +5 · B +10 · C +15 &nbsp;|&nbsp; Fout: −5 &nbsp;|&nbsp; Tik op je score om hem groot te tonen</div>
+</div>
+
+<div class="ov" id="fb"></div>
+<div class="ov" id="big"><div class="n" id="bigN">0</div><div class="m" id="bigM"></div><div class="tag" id="bigT"></div></div>
+
+<script>
+// ---------- instellingen en status ----------
+const S = { ops: new Set(['plus']), lv: 'A', score: 0, goed: 0, fout: 0, cur: null, tokens: [], pow: false, busy: false };
+const PTS = { A: 5, B: 10, C: 15 }, MIN = 5;
+const VARS = ['a', 'b', 'x', 'y'];
+const $ = id => document.getElementById(id);
+const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = rnd(0, i); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+
+// ---------- veeltermen: Map(sleutel -> coëfficiënt); sleutel 'a2b1' ----------
+// monoom = { c: getal, v: {a:2, b:1} }
+const key = v => Object.keys(v).sort().filter(k => v[k]).map(k => k + v[k]).join('');
+function addTo(P, m) { const k = key(m.v); P.set(k, (P.get(k) || 0) + m.c); if (P.get(k) === 0) P.delete(k); return P; }
+function mul(m1, m2) { const v = { ...m1.v }; for (const k in m2.v) v[k] = (v[k] || 0) + m2.v[k]; return { c: m1.c * m2.c, v }; }
+function parseKey(k) { const v = {}; (k.match(/[a-z]\d+/g) || []).forEach(s => v[s[0]] = +s.slice(1)); return v; }
+const deg = k => Object.values(parseKey(k)).reduce((s, e) => s + e, 0);
+
+// monoom als HTML (zonder teken)
+function monoHTML(c, v, showOne) {
+  const vs = Object.keys(v).sort().filter(k => v[k]);
+  let s = (Math.abs(c) === 1 && vs.length && !showOne) ? '' : String(Math.abs(c));
+  vs.forEach(k => { s += `<i>${k}</i>` + (v[k] > 1 ? `<sup>${v[k]}</sup>` : ''); });
+  return s;
+}
+// veelterm netjes: hoogste graad eerst, dan alfabetisch, getal achteraan
+function polyHTML(P) {
+  const ks = [...P.keys()].sort((p, q) => deg(q) - deg(p));   // hoogste graad eerst, verder volgorde uit de opgave
+  if (!ks.length) return '0';
+  return ks.map((k, i) => { const c = P.get(k); const t = monoHTML(c, parseKey(k));
+    return i === 0 ? (c < 0 ? '−' : '') + t : (c < 0 ? ' − ' : ' + ') + t; }).join('');
+}
+// factor in een vermenigvuldiging (opgave)
+const fac = m => (m.c < 0 ? '−' : '') + monoHTML(m.c, m.v);
+
+// ---------- opgaven maken ----------
+function mono(c, vars) { const v = {}; vars.forEach(([k, e]) => v[k] = (v[k] || 0) + e); return { c, v }; }
+// som van termen (lijst monomen) -> opgave-HTML en antwoord
+function sumTask(terms) {
+  const P = new Map(); terms.forEach(m => addTo(P, m));
+  const html = terms.map((m, i) => i === 0 ? (m.c < 0 ? '−' : '') + monoHTML(m.c, m.v) : (m.c < 0 ? ' − ' : ' + ') + monoHTML(m.c, m.v)).join('');
+  return { html, P };
+}
+function genPlus(lv) {
+  const [p, q] = shuffle([...VARS]).slice(0, 2);
+  let terms = [];
+  if (lv === 'A') {
+    const kind = rnd(1, 3);
+    if (kind === 1) { const a1 = rnd(2, 9), a2 = rnd(1, 9); terms = [mono(a1, [[p, 1]]), mono(a2, [[p, 1]])]; }
+    else if (kind === 2) { const a1 = rnd(5, 12), a2 = rnd(1, a1 - 1); terms = [mono(a1, [[p, 1]]), mono(-a2, [[p, 1]])]; }
+    else { terms = [mono(rnd(2, 6), [[p, 1]]), mono(rnd(2, 6), [[q, 1]]), mono(rnd(1, 6), [[p, 1]])]; }
+  } else if (lv === 'B') {
+    const c = () => rnd(1, 9) * (Math.random() < 0.35 ? -1 : 1);
+    terms = [mono(rnd(1, 9), [[p, 1]]), mono(c(), [[q, 1]]), mono(c(), [[p, 1]]), mono(c(), [[q, 1]])];
+    if (Math.random() < 0.4) terms.push(mono(c(), [[pick([p, q]), 1]]));
+    terms = [terms[0], ...shuffle(terms.slice(1))];
+  } else {
+    const c = () => rnd(1, 9) * (Math.random() < 0.5 ? -1 : 1);
+    const kinds = [[[p, 2]], [[p, 1]], [[q, 1]], [[p, 1], [q, 1]], []];
+    const use = shuffle(kinds).slice(0, 3);
+    use.forEach(vk => { terms.push(mono(c(), vk)); terms.push(mono(c(), vk)); });
+    if (Math.random() < 0.5) terms.push(mono(c(), pick(use)));
+    terms = shuffle(terms);
+  }
+  const t = sumTask(terms);
+  if (t.P.size === 0) return genPlus(lv);         // antwoord 0 vermijden
+  return { lbl: 'Herleid', html: t.html, P: t.P };
+}
+function genKeer(lv) {
+  const [p, q] = shuffle([...VARS]).slice(0, 2);
+  let fs = [];
+  if (lv === 'A') {
+    const kind = rnd(1, 4);
+    if (kind === 1) fs = [mono(rnd(2, 9), []), mono(rnd(2, 9), [[p, 1]])];
+    else if (kind === 2) fs = [mono(rnd(2, 6), [[p, 1]]), mono(rnd(2, 6), [[q, 1]])];
+    else if (kind === 3) fs = Array(rnd(2, 4)).fill(0).map(() => mono(1, [[p, 1]]));
+    else fs = [mono(1, [[p, 1]]), mono(rnd(2, 9), []), mono(1, [[q, 1]])];
+  } else if (lv === 'B') {
+    const kind = rnd(1, 4);
+    if (kind === 1) fs = [mono(rnd(2, 6), [[p, 1]]), mono(rnd(2, 6), [[p, 1]])];
+    else if (kind === 2) fs = [mono(rnd(2, 5), [[p, rnd(2, 4)]]), mono(rnd(2, 5), [[p, rnd(1, 3)]])];
+    else if (kind === 3) fs = [mono(-rnd(2, 5), [[p, 1]]), mono(rnd(2, 6), [[p, 1]]), mono(1, [[q, 1]])];
+    else fs = [mono(1, [[p, rnd(2, 3)]]), mono(1, [[p, rnd(2, 4)]]), mono(1, [[p, 1]])];
+  } else {
+    const kind = rnd(1, 3);
+    if (kind === 1) fs = [mono(-rnd(2, 5), [[p, rnd(1, 3)], [q, 1]]), mono(rnd(2, 5), [[p, 1], [q, rnd(1, 3)]])];
+    else if (kind === 2) fs = [mono(rnd(2, 4), [[p, 2]]), mono(-rnd(2, 4), [[q, 1]]), mono(rnd(2, 3), [[p, 1], [q, 1]])];
+    else { // macht van een product: (3a)² · 2a
+      const base = mono(rnd(2, 3) * (Math.random() < 0.3 ? -1 : 1), [[p, 1]]), e = rnd(2, 3), other = mono(rnd(2, 5), [[p, rnd(1, 2)], [q, rnd(0, 1)]]);
+      let pw = mono(1, []); for (let i = 0; i < e; i++) pw = mul(pw, base);
+      const P = addTo(new Map(), mul(pw, other));
+      return { lbl: 'Herleid', html: `(${fac(base)})<sup>${e}</sup> · ${fac(other)}`, P };
+    }
+  }
+  let r = mono(1, []); fs.forEach(f => r = mul(r, f));
+  return { lbl: 'Herleid', html: fs.map(fac).join(' · '), P: addTo(new Map(), r) };
+}
+// beide: keer én plus in één opgave (vanaf B), of los
+// een groep = lijst factoren; de groepen worden opgeteld
+function groupsTask(groups) {
+  const P = new Map(); let html = '';
+  groups.forEach((g, i) => {
+    let r = mono(1, []); g.forEach(f => r = mul(r, f)); addTo(P, r);
+    const neg = g[0].c < 0, g2 = g.map((f, j) => j === 0 && neg && i > 0 ? { c: -f.c, v: f.v } : f);
+    const txt = g2.map(fac).join(' · ');
+    html += i === 0 ? txt : (neg ? ' − ' : ' + ') + txt;
+  });
+  return { html, P };
+}
+const sgn = () => pick([1, -1]);
+function genMix(lv) {
+  if (lv === 'A') return Math.random() < 0.5 ? genPlus('A') : genKeer('A');
+  const [p, q] = shuffle([...VARS]).slice(0, 2);
+  const M = (c, v) => mono(c, v);
+  const kinds = lv === 'B'
+    ? [() => [[M(rnd(2, 5), [[p, 1]]), M(rnd(2, 5), [[p, 1]])], [M(rnd(1, 9) * sgn(), [[p, 2]])]],
+       () => [[M(rnd(2, 5), [[p, 1]]), M(rnd(2, 5), [[q, 1]])], [M(rnd(1, 9) * sgn(), [[p, 1], [q, 1]])]],
+       () => [[M(rnd(2, 9), [[p, 1]])], [M(rnd(2, 4), [[p, 1]]), M(rnd(2, 4), [])]],
+       () => [[M(rnd(2, 6), [[p, 2]])], [M(-rnd(2, 4), [[p, 1]]), M(1, [[p, 1]])]]]
+    : [() => [[M(rnd(2, 4), [[p, 1]]), M(rnd(2, 4), [[p, 1]])], [M(-rnd(2, 4), [[p, 1]]), M(1, [[p, 1]])], [M(rnd(1, 6) * sgn(), [[p, 1]])]],
+       () => [[M(rnd(2, 4), [[p, 2]]), M(rnd(2, 3), [[p, 1]])], [M(-rnd(2, 5), [[p, 1]]), M(1, [[p, 2]])]],
+       () => [[M(rnd(2, 4), [[p, 1]]), M(1, [[q, 1]])], [M(-rnd(2, 4), [[q, 1]]), M(1, [[p, 1]])], [M(rnd(2, 6) * sgn(), [[p, 1]])]],
+       () => [[M(rnd(2, 6) * sgn(), [[p, 1]])], [M(rnd(2, 3), [[p, 1]]), M(rnd(2, 3) * sgn(), [[q, 1]])], [M(rnd(2, 4), [[q, 1]]), M(1, [[p, 1]])]],
+       () => [[M(-rnd(2, 4), [[p, 1]]), M(rnd(2, 3), [[p, 1]])], [M(rnd(2, 9), [[p, 2]])], [M(rnd(2, 5), [[p, 1]]), M(1, [[q, 1]])]],
+       () => [[M(rnd(2, 3), [[p, 1], [q, 1]]), M(rnd(2, 3), [[p, 1]])], [M(-rnd(2, 5), [[p, 2], [q, 1]])], [M(rnd(1, 4), [[p, 1]]), M(1, [[p, 1]])]]];
+  let groups;
+  for (let tries = 0; tries < 50; tries++) {
+    groups = shuffle(pick(kinds)());
+    const t = groupsTask(groups);
+    if (t.P.size === 0) continue;
+    // hoeveel termen blijven over t.o.v. het aantal groepen? Veel wegvallen mag, maar zelden (± 1 op 10).
+    const allesWeg = t.P.size < new Set(groups.map(g => { let r = mono(1, []); g.forEach(f => r = mul(r, f)); return key(r.v); })).size;
+    if (allesWeg && Math.random() > 0.1) continue;
+    return { lbl: 'Herleid', ...t };
+  }
+  return genMix(lv);
+}
+
+// ---------- haakjes wegwerken (§4.4) ----------
+function polyOf(terms) { const P = new Map(); terms.forEach(m => addTo(P, m)); return P; }
+function polyMul(P, Q) { const R = new Map(); P.forEach((c1, k1) => Q.forEach((c2, k2) => addTo(R, mul({ c: c1, v: parseKey(k1) }, { c: c2, v: parseKey(k2) })))); return R; }
+function polyAdd(P, Q) { const R = new Map(P); Q.forEach((c, k) => addTo(R, { c, v: parseKey(k) })); return R; }
+const termsHTML = terms => terms.map((m, i) => i === 0 ? (m.c < 0 ? '−' : '') + monoHTML(m.c, m.v) : (m.c < 0 ? ' − ' : ' + ') + monoHTML(m.c, m.v)).join('');
+const par = terms => '(' + termsHTML(terms) + ')';
+const nz = (lo, hi) => rnd(lo, hi) * sgn();
+// factor vóór haakjes als HTML: 3, −2, −, a, 2a
+function voor(m, first) { if (m.c === -1 && !Object.keys(m.v).length) return '−'; if (m.c === 1 && !Object.keys(m.v).length) return ''; return (m.c < 0 ? '−' : '') + monoHTML(m.c, m.v); }
+function genHaak(lv) {
+  const [p, q] = shuffle([...VARS]).slice(0, 2);
+  const M = (c, v) => mono(c, v), L = (c, e = 1) => M(c, [[p, e]]), K = c => M(c, []);
+  let parts;   // lijst van { f: factor-monoom | null, A: termen, B: termen | null, sign }
+  const enkel = (f, A) => ({ html: voor(f) + par(A), P: polyMul(polyOf([f]), polyOf(A)) });
+  const dubbel = (A, B, f) => ({ html: (f ? voor(f) : '') + par(A) + par(B), P: polyMul(f ? polyOf([f]) : polyOf([K(1)]), polyMul(polyOf(A), polyOf(B))) });
+  const plusTwee = (x1, x2) => ({ html: x1.html + (x2.html.startsWith('−') ? ' − ' + x2.html.slice(1) : ' + ' + x2.html), P: polyAdd(x1.P, x2.P) });
+  let t;
+  if (lv === 'A') {
+    const kind = rnd(1, 3);
+    if (kind === 1) t = enkel(K(rnd(2, 9)), [L(rnd(1, 5)), K(nz(1, 9))]);
+    else if (kind === 2) t = enkel(K(-rnd(2, 6)), [L(rnd(1, 5)), K(nz(1, 9))]);
+    else t = enkel(K(-1), [L(rnd(1, 5) * sgn()), K(nz(1, 9))]);
+  } else if (lv === 'B') {
+    const kind = rnd(1, 4);
+    if (kind === 1) t = dubbel([L(1), K(nz(1, 9))], [L(1), K(nz(1, 9))]);
+    else if (kind === 2) t = plusTwee(enkel(K(rnd(2, 6)), [L(1), K(nz(1, 9))]), enkel(K(nz(2, 6)), [L(rnd(1, 3)), K(nz(1, 9))]));
+    else if (kind === 3) t = enkel(L(rnd(1, 4)), [L(rnd(1, 3)), K(nz(1, 9))]);
+    else t = enkel(M(nz(2, 5), [[p, 1]]), [M(rnd(1, 3), [[q, 1]]), K(nz(1, 9))]);
+  } else {
+    const kind = rnd(1, 5);
+    if (kind === 1) t = dubbel([L(rnd(1, 4)), M(nz(1, 5), [[q, 1]])], [L(rnd(1, 4)), M(nz(1, 5), [[q, 1]])]);
+    else if (kind === 2) t = enkel(L(rnd(1, 3), 2), [L(rnd(1, 3)), K(nz(1, 9))]);
+    else if (kind === 3) t = dubbel([L(1, 2), K(nz(1, 6))], [L(1), K(nz(1, 6))]);
+    else if (kind === 4) t = dubbel([L(1), K(nz(1, 6))], [L(1), K(nz(1, 6))], K(nz(2, 4)));
+    else t = dubbel([L(rnd(2, 4)), K(nz(1, 6))], [L(rnd(1, 3)), K(nz(1, 6))]);
+  }
+  if (t.P.size === 0) return genHaak(lv);
+  return { lbl: 'Werk de haakjes weg en herleid', html: t.html, P: t.P };
+}
+function newTask() {
+  const gens = [];
+  if (S.ops.has('plus') && S.ops.has('keer')) gens.push(genMix); else { if (S.ops.has('plus')) gens.push(genPlus); if (S.ops.has('keer')) gens.push(genKeer); }
+  if (S.ops.has('haak')) gens.push(genHaak);
+  S.cur = pick(gens)(S.lv);
+  S.tokens = []; setPow(false); render();
+}
+
+// ---------- invoer ----------
+// token: {t:'d'|'v'|'e'|'op', v}
+function press(k) {
+  if (S.busy) return;
+  const T = S.tokens, last = T[T.length - 1];
+  if (k === 'pow') { setPow(!S.pow); return; }
+  if (k === 'del') { T.pop(); if (S.pow && (!T.length || T[T.length - 1].t !== 'e' && T[T.length - 1].t !== 'v')) setPow(false); render(); return; }
+  if (k === 'ok') { check(); return; }
+  if (/\d/.test(k)) {
+    if (S.pow) { if (last && (last.t === 'v' || last.t === 'e')) T.push({ t: 'e', v: k }); else flash(); }
+    else { if (last && (last.t === 'v' || last.t === 'e')) { flash(); return; } T.push({ t: 'd', v: k }); }
+  } else if (VARS.includes(k)) { setPow(false); T.push({ t: 'v', v: k }); }
+  else if (k === '+' || k === '−') { setPow(false); if (last && last.t === 'op') T.pop(); T.push({ t: 'op', v: k }); }
+  render();
+}
+function setPow(on) { S.pow = on; document.body.classList.toggle('powmode', on); const b = document.querySelector('.k.pow'); if (b) b.classList.toggle('on', on); render(); }
+function flash() { const a = $('ans'); a.style.borderColor = '#ff6b6b'; setTimeout(() => a.style.borderColor = '', 250); }
+function tokensHTML(T) {
+  let s = '', sup = '';
+  const flush = () => { if (sup) { s += `<sup>${sup}</sup>`; sup = ''; } };
+  T.forEach(t => {
+    if (t.t === 'e') { sup += t.v; return; }
+    flush();
+    if (t.t === 'd') s += t.v; else if (t.t === 'v') s += `<i>${t.v}</i>`; else s += ` ${t.v} `;
+  });
+  flush();
+  return s;
+}
+
+// ---------- antwoord lezen en nakijken ----------
+// geeft {P, netjes, tip} of null (ongeldig)
+function parse(T) {
+  if (!T.length) return null;
+  const terms = []; let cur = { sign: 1, toks: [] }, first = true, leadPlus = false;
+  T.forEach((t, i) => {
+    if (t.t === 'op') { if (i === 0) { if (t.v === '−') cur.sign = -1; else leadPlus = true; return; }
+      terms.push(cur); cur = { sign: t.v === '−' ? -1 : 1, toks: [] }; }
+    else cur.toks.push(t);
+  });
+  terms.push(cur);
+  const P = new Map(); let netjes = !leadPlus, tip = '';
+  const seen = new Set();
+  for (const tm of terms) {
+    if (!tm.toks.length) return null;
+    let i = 0, digs = '';
+    while (i < tm.toks.length && tm.toks[i].t === 'd') digs += tm.toks[i++].v;
+    const v = {};
+    while (i < tm.toks.length) {
+      const t = tm.toks[i++]; if (t.t !== 'v') return null;
+      let e = '';
+      while (i < tm.toks.length && tm.toks[i].t === 'e') e += tm.toks[i++].v;
+      const ev = e === '' ? 1 : +e;
+      if (e !== '' && (ev <= 1)) { netjes = false; tip = tip || 'Een macht 1 of 0 schrijf je niet op.'; }
+      if (v[t.v]) { netjes = false; tip = tip || `Dezelfde letter twee keer? Schrijf ${t.v} · ${t.v} als ${t.v}².`; }
+      v[t.v] = (v[t.v] || 0) + ev;
+    }
+    const hasVar = Object.keys(v).length > 0;
+    let c = digs === '' ? 1 : +digs;
+    if (digs !== '' && /^0\d/.test(digs)) return null;
+    if (digs === '1' && hasVar) { netjes = false; tip = tip || 'Schrijf 1a gewoon als a.'; }
+    if (c === 0 && (hasVar || terms.length > 1)) { netjes = false; tip = tip || 'Een term die 0 is, laat je weg.'; }
+    const k = key(v);
+    if (seen.has(k)) { netjes = false; tip = tip || 'Er staan nog gelijksoortige termen los. Neem ze samen.'; }
+    seen.add(k);
+    addTo(P, { c: tm.sign * c, v });
+  }
+  return { P, netjes, tip };
+}
+const same = (P, Q) => P.size === Q.size && [...P].every(([k, c]) => Q.get(k) === c);
+
+function check() {
+  const r = parse(S.tokens);
+  if (!r) { flash(); return; }
+  const goed = same(r.P, S.cur.P) && r.netjes;
+  S.busy = true;
+  const fb = $('fb');
+  if (goed) {
+    S.score += PTS[S.lv]; S.goed++;
+    fb.className = 'ov show good';
+    fb.innerHTML = `<div class="big">Goed!</div><div class="pts">+${PTS[S.lv]}</div>
+      <div class="q2">${S.cur.html} =</div><div class="sol">${polyHTML(S.cur.P)}</div><div class="tap">Tik om verder te gaan</div>`;
+  } else {
+    S.score = Math.max(0, S.score - MIN); S.fout++;
+    const tip = same(r.P, S.cur.P) ? (r.tip || 'Klopt, maar het is nog niet helemaal herleid.') : '';
+    fb.className = 'ov show bad';
+    fb.innerHTML = `<div class="big">${tip ? 'Bijna' : 'Fout'}</div><div class="pts">−${MIN}</div>
+      <div class="q2">${S.cur.html} =</div><div class="sol">${polyHTML(S.cur.P)}</div>
+      <div class="mine">Jij: ${tokensHTML(S.tokens)}</div>${tip ? `<div class="tip">${tip}</div>` : ''}<div class="tap">Tik om verder te gaan</div>`;
+  }
+  updScore();
+}
+$('fb').addEventListener('click', () => { $('fb').className = 'ov'; S.busy = false; newTask(); });
+
+// ---------- score ----------
+const opName = () => [...S.ops].map(o => ({ plus: '+ −', keer: '×', haak: '( )' })[o]).join(' en ');
+function updScore() { $('sc').textContent = S.score; }
+$('score').addEventListener('click', () => {
+  $('bigN').textContent = S.score;
+  $('bigM').textContent = `${S.goed} goed · ${S.fout} fout`;
+  const t = $('bigT'); t.textContent = `Niveau ${S.lv} · ${opName()}`;
+  t.style.background = { A: '#4cd07a', B: '#ffd23f', C: '#ff6b6b' }[S.lv];
+  $('big').classList.add('show');
+});
+$('big').addEventListener('click', () => $('big').classList.remove('show'));
+function resetScore() { S.score = 0; S.goed = 0; S.fout = 0; updScore(); }
+
+// ---------- instellingen ----------
+document.querySelectorAll('.chip.op').forEach(ch => ch.addEventListener('click', () => {
+  const o = ch.dataset.op;
+  if (S.ops.has(o)) { if (S.ops.size === 1) return; S.ops.delete(o); } else S.ops.add(o);
+  ch.classList.toggle('on', S.ops.has(o));
+  resetScore(); newTask();
+}));
+document.querySelectorAll('.chip[data-lv]').forEach(ch => ch.addEventListener('click', () => {
+  if (S.lv === ch.dataset.lv) return;
+  S.lv = ch.dataset.lv;
+  document.querySelectorAll('.chip[data-lv]').forEach(c => c.classList.toggle('on', c === ch));
+  resetScore(); newTask();
+}));
+
+// ---------- toetsenbord op het scherm ----------
+const LAYOUT = [['7', 'dig'], ['8', 'dig'], ['9', 'dig'], ['a', 'var'], ['b', 'var'],
+                ['4', 'dig'], ['5', 'dig'], ['6', 'dig'], ['x', 'var'], ['y', 'var'],
+                ['1', 'dig'], ['2', 'dig'], ['3', 'dig'], ['+', 'op'], ['−', 'op'],
+                ['0', 'dig'], ['pow', 'pow'], ['del', 'del'], ['ok', 'ok']];
+LAYOUT.forEach(([k, cls]) => {
+  const b = document.createElement('div');
+  b.className = 'k ' + cls; b.dataset.k = k;
+  b.innerHTML = k === 'pow' ? '<i style="font-family:serif">x</i><sup>n</sup>' : k === 'del' ? '⌫' : k === 'ok' ? '✓' : k;
+  if (k === 'ok') b.style.gridColumn = 'span 2';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); press(k); });
+  $('keys').appendChild(b);
+});
+
+function render() {
+  if (!S.cur) return;
+  $('lbl').textContent = S.cur.lbl;
+  $('q').innerHTML = S.cur.html;
+  $('ans').innerHTML = S.tokens.length ? tokensHTML(S.tokens) + `<span class="cur${S.pow ? ' sup' : ''}"></span>`
+    : `<span class="ph">Typ je antwoord met de knoppen</span><span class="cur${S.pow ? ' sup' : ''}"></span>`;
+}
+// startinstelling via de link, bijv. oefentool.html?op=keer&lv=B
+(() => { const u = new URLSearchParams(location.search);
+  const op = u.get('op'), lv = (u.get('lv') || '').toUpperCase();
+  if (['keer', 'plus', 'haak', 'beide'].includes(op)) { S.ops = new Set(op === 'beide' ? ['plus', 'keer'] : [op]);
+    document.querySelectorAll('.chip.op').forEach(c => c.classList.toggle('on', S.ops.has(c.dataset.op))); }
+  if (['A', 'B', 'C'].includes(lv)) { S.lv = lv; document.querySelectorAll('.chip[data-lv]').forEach(c => c.classList.toggle('on', c.dataset.lv === lv)); }
+})();
+newTask();
+</script>
+</body>
+</html>
